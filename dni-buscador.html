@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Consulta DNI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #0a0a0a;
+      --surface:   #111111;
+      --border:    #1e1e1e;
+      --border-lit:#2e2e2e;
+      --accent:    #e8ff47;
+      --accent-dim:#c8db3a;
+      --text:      #e2e2e2;
+      --muted:     #555;
+      --label:     #777;
+      --error:     #ff5252;
+      --success:   #47ffb0;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px 80px;
+    }
+
+    /* Ruido sutil de fondo */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: .5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 700px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* HEADER */
+    header {
+      margin-bottom: 52px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .badge span.dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .3; }
+    }
+
+    h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      letter-spacing: -.02em;
+      line-height: 1.1;
+      color: #fff;
+    }
+
+    h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .subtitle {
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--label);
+      font-weight: 300;
+    }
+
+    /* SEARCH BOX */
+    .search-wrap {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 40px;
+    }
+
+    .input-group {
+      flex: 1;
+      position: relative;
+    }
+
+    .input-group input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      letter-spacing: .15em;
+      padding: 16px 20px;
+      border-radius: 6px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    .input-group input::placeholder { color: var(--muted); letter-spacing: .1em; }
+
+    .input-group input:focus {
+      border-color: var(--border-lit);
+      box-shadow: 0 0 0 3px rgba(232,255,71,.06);
+    }
+
+    .input-group input.shake {
+      animation: shake .4s ease;
+    }
+
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-6px)}
+      40%{transform:translateX(6px)}
+      60%{transform:translateX(-4px)}
+      80%{transform:translateX(4px)}
+    }
+
+    button#btn-search {
+      background: var(--accent);
+      color: #0a0a0a;
+      border: none;
+      padding: 16px 28px;
+      border-radius: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+      white-space: nowrap;
+    }
+
+    button#btn-search:hover { background: var(--accent-dim); }
+    button#btn-search:active { transform: scale(.97); }
+    button#btn-search:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* TOKEN */
+    .token-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 36px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .token-row label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--label);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .token-row input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: .06em;
+      outline: none;
+    }
+
+    .token-row input:focus { color: var(--text); }
+
+    /* STATUS */
+    #status {
+      font-size: 13px;
+      height: 20px;
+      margin-bottom: 28px;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: .05em;
+      transition: color .2s;
+    }
+
+    #status.loading { color: var(--accent); }
+    #status.error   { color: var(--error); }
+    #status.ok      { color: var(--success); }
+
+    /* LOADER */
+    .loader {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 2px solid var(--accent);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULT CARD */
+    #result {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+
+    #result.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    /* Foto + nombre top */
+    .card-hero {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 24px;
+      border-bottom: 1px solid var(--border);
+      background: #111;
+    }
+
+    .foto-wrap {
+      flex-shrink: 0;
+      width: 80px; height: 96px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border-lit);
+      background: #1a1a1a;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .foto-wrap img { width: 100%; height: 100%; object-fit: cover; }
+
+    .foto-placeholder {
+      font-size: 32px;
+      color: var(--muted);
+    }
+
+    .hero-info { flex: 1; min-width: 0; }
+
+    .hero-dni {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: .15em;
+      margin-bottom: 4px;
+    }
+
+    .hero-name {
+      font-size: 20px;
+      font-weight: 500;
+      color: #fff;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .hero-sex {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--label);
+      font-family: 'Space Mono', monospace;
+      letter-spacing: .06em;
+    }
+
+    /* Secciones */
+    .section {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section:last-child { border-bottom: none; }
+
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px 24px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 10px;
+      color: var(--label);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      font-family: 'Space Mono', monospace;
+      margin-bottom: 3px;
+    }
+
+    .field span {
+      display: block;
+      font-size: 14px;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .field span.mono {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+    }
+
+    /* Tag pill */
+    .pill {
+      display: inline-block;
+      background: rgba(232,255,71,.08);
+      color: var(--accent);
+      border: 1px solid rgba(232,255,71,.2);
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+    }
+
+    /* Footer */
+    footer {
+      margin-top: 60px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: .1em;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="badge"><span class="dot"></span> RENIEC · API LATAM</div>
+    <h1>Consulta <em>DNI</em></h1>
+    <p class="subtitle">Ficha completa de identidad desde RENIEC</p>
+  </header>
+
+  <!-- Token -->
+  <div class="token-row">
+    <label>Bearer Token</label>
+    <input type="password" id="token-input" placeholder="Pega tu token aquí..." spellcheck="false" autocomplete="off" />
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <div class="input-group">
+      <input type="text" id="dni-input" maxlength="8" placeholder="00000000"
+             autocomplete="off" inputmode="numeric" spellcheck="false" />
+    </div>
+    <button id="btn-search">Consultar</button>
+  </div>
+
+  <div id="status"></div>
+
+  <!-- Resultado -->
+  <div id="result"></div>
+
+</div>
+
+<footer>CONSULTA DNI &mdash; USO INTERNO</footer>
+
+<script>
+  const dniInput    = document.getElementById('dni-input');
+  const tokenInput  = document.getElementById('token-input');
+  const btnSearch   = document.getElementById('btn-search');
+  const statusEl    = document.getElementById('status');
+  const resultEl    = document.getElementById('result');
+
+  // Solo números en el campo DNI
+  dniInput.addEventListener('input', () => {
+    dniInput.value = dniInput.value.replace(/\D/g, '');
+  });
+
+  dniInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') buscar();
+  });
+
+  btnSearch.addEventListener('click', buscar);
+
+  function setStatus(msg, type) {
+    statusEl.className = type || '';
+    statusEl.innerHTML = msg;
+  }
+
+  function shake() {
+    dniInput.classList.add('shake');
+    dniInput.addEventListener('animationend', () => dniInput.classList.remove('shake'), { once: true });
+  }
+
+  async function buscar() {
+    const dni   = dniInput.value.trim();
+    const token = tokenInput.value.trim() || '9f3c7b8a6d4e2f1c5a0b9d8e7c6f4a2b1d3e5f7a';
+
+    if (dni.length !== 8) {
+      shake();
+      setStatus('⚠ El DNI debe tener 8 dígitos.', 'error');
+      return;
+    }
+
+    btnSearch.disabled = true;
+    resultEl.classList.remove('visible');
+    setStatus('<span class="loader"></span>Consultando...', 'loading');
+
+    try {
+      const res = await fetch(`https://apilatam.com/api/dni_ficha/${dni}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || `Error ${res.status}`);
+      }
+
+      setStatus(`<span style="color:var(--success)">✓</span> Encontrado · DNI ${dni}`, 'ok');
+      renderResult(json);
+
+    } catch (err) {
+      setStatus(`✗ ${err.message || 'Error al consultar la API.'}`, 'error');
+      resultEl.innerHTML = '';
+    } finally {
+      btnSearch.disabled = false;
+    }
+  }
+
+  function val(v) {
+    return v && v !== '' ? v : '—';
+  }
+
+  function renderResult(json) {
+    const d = json.data || {};
+    const img = json.images || {};
+
+    const fotoSrc = img.foto64
+      ? `data:image/png;base64,${img.foto64}`
+      : (img.foto || null);
+
+    const fotoHTML = fotoSrc
+      ? `<img src="${fotoSrc}" alt="Foto" onerror="this.parentElement.innerHTML='<span class=foto-placeholder>👤</span>'" />`
+      : `<span class="foto-placeholder">👤</span>`;
+
+    resultEl.innerHTML = `
+    <div class="card">
+
+      <div class="card-hero">
+        <div class="foto-wrap">${fotoHTML}</div>
+        <div class="hero-info">
+          <div class="hero-dni">DNI ${val(d.numero)}</div>
+          <div class="hero-name">${val(d.nombre_completo)}</div>
+          <div class="hero-sex">${val(d.sexo)} &nbsp;·&nbsp; <span class="pill">${val(d.estado_civil)}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Datos Personales</div>
+        <div class="grid">
+          <div class="field"><label>Nombres</label><span>${val(d.nombres)}</span></div>
+          <div class="field"><label>Ap. Paterno</label><span>${val(d.apellido_paterno)}</span></div>
+          <div class="field"><label>Ap. Materno</label><span>${val(d.apellido_materno)}</span></div>
+          <div class="field"><label>Sexo</label><span>${val(d.sexo)}</span></div>
+          <div class="field"><label>Fecha Nacimiento</label><span class="mono">${val(d.fecha_nacimiento)}</span></div>
+          <div class="field"><label>Estado Civil</label><span>${val(d.estado_civil)}</span></div>
+          <div class="field"><label>Grado Instrucción</label><span>${val(d.grado_instruccion)}</span></div>
+          <div class="field"><label>Estatura</label><span>${d.estatura ? d.estatura + ' cm' : '—'}</span></div>
+          <div class="field"><label>Donación Órganos</label><span>${d.donacion_organos === 'S' ? 'Sí' : d.donacion_organos === 'N' ? 'No' : '—'}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Familia</div>
+        <div class="grid">
+          <div class="field"><label>Nombre Padre</label><span>${val(d.nombre_padre)}</span></div>
+          <div class="field"><label>Nombre Madre</label><span>${val(d.nombre_madre)}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Lugar de Nacimiento</div>
+        <div class="grid">
+          <div class="field"><label>País</label><span>${val(d.ubigeo_nacimiento_pais)}</span></div>
+          <div class="field"><label>Departamento</label><span>${val(d.ubigeo_nacimiento_departamento)}</span></div>
+          <div class="field"><label>Provincia</label><span>${val(d.ubigeo_nacimiento_provincia)}</span></div>
+          <div class="field"><label>Distrito</label><span>${val(d.ubigeo_nacimiento_distrito)}</span></div>
+          <div class="field"><label>Ubigeo</label><span class="mono">${val(d.ubigeo_nacimiento)}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Dirección Domicilio</div>
+        <div class="grid">
+          <div class="field" style="grid-column:1/-1"><label>Dirección</label><span>${val(d.direccion)}</span></div>
+          <div class="field"><label>Departamento</label><span>${val(d.ubigeo_direccion_departamento)}</span></div>
+          <div class="field"><label>Provincia</label><span>${val(d.ubigeo_direccion_provincia)}</span></div>
+          <div class="field"><label>Distrito</label><span>${val(d.ubigeo_direccion_distrito)}</span></div>
+          <div class="field"><label>Ubigeo Dom.</label><span class="mono">${val(d.ubigeo_domicilio)}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Contacto</div>
+        <div class="grid">
+          <div class="field"><label>Teléfono</label><span class="mono">${val(d.telefono)}</span></div>
+          <div class="field"><label>Correo</label><span>${val(d.correo)}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">DNI · Vigencia</div>
+        <div class="grid">
+          <div class="field"><label>Cód. Verificación</label><span class="mono">${val(d.codigo_verificacion)}</span></div>
+          <div class="field"><label>Fecha Inscripción</label><span class="mono">${val(d.fecha_inscripcion)}</span></div>
+          <div class="field"><label>Fecha Emisión</label><span class="mono">${val(d.fecha_emision)}</span></div>
+          <div class="field"><label>Fecha Caducidad</label><span class="mono">${val(d.fecha_caducidad)}</span></div>
+          <div class="field"><label>Última Actualización</label><span class="mono">${val(d.fecha_actualizacion)}</span></div>
+          <div class="field"><label>Grupo Votación</label><span class="mono">${val(d.grupo_votacion)}</span></div>
+        </div>
+      </div>
+
+    </div>`;
+
+    requestAnimationFrame(() => {
+      resultEl.classList.add('visible');
+    });
+  }
+</script>
+</body>
+</html>
